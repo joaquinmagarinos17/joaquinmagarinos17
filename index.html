@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Portfolio Tracker — CEDEARs</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg-primary: #ffffff;
+    --bg-secondary: #f5f5f3;
+    --bg-tertiary: #eeede9;
+    --text-primary: #1a1a18;
+    --text-secondary: #6b6b67;
+    --border: rgba(0,0,0,0.1);
+    --border-md: rgba(0,0,0,0.18);
+    --radius-md: 8px;
+    --radius-lg: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg-primary: #1c1c1a;
+      --bg-secondary: #262624;
+      --bg-tertiary: #2e2e2c;
+      --text-primary: #f0efea;
+      --text-secondary: #9a9a94;
+      --border: rgba(255,255,255,0.1);
+      --border-md: rgba(255,255,255,0.18);
+    }
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg-tertiary); color: var(--text-primary); min-height: 100vh; padding: 1.5rem; }
+  .container { max-width: 960px; margin: 0 auto; }
+  h1 { font-size: 20px; font-weight: 500; margin-bottom: 1.5rem; color: var(--text-primary); }
+  .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 1.5rem; }
+  .mc { background: var(--bg-primary); border-radius: var(--radius-md); padding: 14px; border: 0.5px solid var(--border); }
+  .mc-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+  .mc-value { font-size: 20px; font-weight: 500; color: var(--text-primary); }
+  .mc-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 1.25rem; border-bottom: 0.5px solid var(--border); }
+  .tab { font-size: 13px; padding: 7px 16px 9px; cursor: pointer; color: var(--text-secondary); border-bottom: 2px solid transparent; margin-bottom: -0.5px; transition: all 0.12s; background: none; border-left: none; border-right: none; border-top: none; }
+  .tab.active { color: var(--text-primary); font-weight: 500; border-bottom-color: var(--text-primary); }
+  .tab:hover:not(.active) { color: var(--text-primary); }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .card { background: var(--bg-primary); border-radius: var(--radius-lg); border: 0.5px solid var(--border); overflow: hidden; margin-bottom: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { font-size: 11px; font-weight: 500; color: var(--text-secondary); text-align: left; padding: 10px 12px; border-bottom: 0.5px solid var(--border); background: var(--bg-secondary); }
+  th.r { text-align: right; }
+  td { padding: 10px 12px; border-bottom: 0.5px solid var(--border); color: var(--text-primary); vertical-align: middle; }
+  td.r { text-align: right; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--bg-secondary); }
+  .badge { display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 500; padding: 3px 8px; border-radius: 4px; }
+  .b-fija { background: #E6F1FB; color: #185FA5; }
+  .b-var  { background: #EAF3DE; color: #3B6D11; }
+  .b-yes  { background: #EAF3DE; color: #3B6D11; }
+  .b-no   { background: var(--bg-secondary); color: var(--text-secondary); border: 0.5px solid var(--border); }
+  .b-tick { background: var(--bg-secondary); color: var(--text-primary); border: 0.5px solid var(--border); font-size: 12px; min-width: 46px; }
+  .bar-wrap { display: flex; align-items: center; gap: 6px; }
+  .bar-bg { flex: 1; height: 4px; background: var(--bg-secondary); border-radius: 3px; overflow: hidden; min-width: 50px; }
+  .bar-fill { height: 100%; border-radius: 3px; }
+  .bar-pct { font-size: 12px; color: var(--text-secondary); min-width: 38px; text-align: right; }
+  .yield-hi  { color: #1D9E75; font-weight: 500; }
+  .yield-mid { color: #BA7517; font-weight: 500; }
+  .yield-lo  { color: var(--text-secondary); }
+  .chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .chart-box { background: var(--bg-primary); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 1rem 1.25rem; }
+  .chart-lbl { font-size: 12px; color: var(--text-secondary); margin-bottom: 10px; }
+  .legend-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .leg { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--text-secondary); }
+  .leg-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+  .note { font-size: 12px; color: var(--text-secondary); margin-top: 10px; padding: 10px 12px; background: var(--bg-secondary); border-radius: var(--radius-md); border: 0.5px solid var(--border); line-height: 1.6; }
+  .edit-box { background: var(--bg-secondary); border-radius: var(--radius-lg); padding: 1.25rem; margin-bottom: 10px; border: 0.5px solid var(--border); }
+  .edit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 12px; color: var(--text-secondary); }
+  .field input, .field select { font-size: 13px; padding: 7px 10px; border-radius: var(--radius-md); border: 0.5px solid var(--border-md); background: var(--bg-primary); color: var(--text-primary); outline: none; width: 100%; }
+  .field input:focus, .field select:focus { border-color: var(--text-secondary); }
+  .btn-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .btn { font-size: 13px; padding: 7px 16px; border-radius: var(--radius-md); border: 0.5px solid var(--border-md); cursor: pointer; background: var(--bg-primary); color: var(--text-primary); transition: background 0.12s; }
+  .btn:hover { background: var(--bg-secondary); }
+  .btn.primary { background: var(--text-primary); color: var(--bg-primary); border-color: var(--text-primary); }
+  .btn.primary:hover { opacity: 0.85; }
+  .btn.danger { color: #D85A30; border-color: #D85A30; }
+  .btn.danger:hover { background: #FAECE7; }
+  .add-title { font-size: 13px; font-weight: 500; margin-bottom: 12px; color: var(--text-primary); }
+  .section-sep { font-size: 11px; font-weight: 500; color: var(--text-secondary); letter-spacing: 0.07em; text-transform: uppercase; padding: 6px 12px 6px; background: var(--bg-secondary); border-bottom: 0.5px solid var(--border); }
+  @media(max-width:640px){
+    .metrics-grid{grid-template-columns:1fr 1fr;}
+    .chart-row{grid-template-columns:1fr;}
+    .hs{display:none;}
+    body{padding:1rem;}
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Mi Cartera de CEDEARs</h1>
+  <div class="metrics-grid" id="mGrid"></div>
+  <div class="tabs">
+    <button class="tab active" onclick="sw('holdings')">Posiciones</button>
+    <button class="tab" onclick="sw('dividends')">Dividendos</button>
+    <button class="tab" onclick="sw('alloc')">Distribución</button>
+    <button class="tab" onclick="sw('edit')">Editar</button>
+  </div>
+
+  <!-- HOLDINGS -->
+  <div class="panel active" id="panel-holdings">
+    <div class="card">
+      <table><thead><tr>
+        <th>Ticker</th><th class="hs">Tipo</th><th class="hs">Descripción</th>
+        <th class="r">Inversión</th><th>Peso</th>
+        <th class="r hs">Yield</th><th class="r hs">Renta anual est.</th>
+      </tr></thead><tbody id="holdBody"></tbody></table>
+    </div>
+  </div>
+
+  <!-- DIVIDENDS -->
+  <div class="panel" id="panel-dividends">
+    <div class="card">
+      <table><thead><tr>
+        <th>Ticker</th><th>Paga dividendos</th>
+        <th class="r">Yield actual</th><th class="r hs">Frecuencia</th>
+        <th class="r">Inversión</th><th class="r">Renta anual est.</th>
+      </tr></thead><tbody id="divBody"></tbody></table>
+    </div>
+    <div class="note" id="divSummary"></div>
+  </div>
+
+  <!-- ALLOCATION -->
+  <div class="panel" id="panel-alloc">
+    <div class="chart-row">
+      <div class="chart-box">
+        <div class="chart-lbl">Por activo</div>
+        <div style="position:relative;width:100%;height:240px;"><canvas id="cAssets"></canvas></div>
+        <div class="legend-row" id="legAssets"></div>
+      </div>
+      <div class="chart-box">
+        <div class="chart-lbl">Renta fija vs variable</div>
+        <div style="position:relative;width:100%;height:240px;"><canvas id="cCat"></canvas></div>
+        <div class="legend-row" id="legCat"></div>
+      </div>
+    </div>
+    <div class="chart-box">
+      <div class="chart-lbl">Yield por activo (% anual)</div>
+      <div style="position:relative;width:100%;height:220px;"><canvas id="cYield"></canvas></div>
+    </div>
+  </div>
+
+  <!-- EDIT -->
+  <div class="panel" id="panel-edit">
+    <div id="editList"></div>
+    <div class="edit-box" style="margin-top:12px;">
+      <div class="add-title">Agregar nuevo activo</div>
+      <div class="edit-grid">
+        <div class="field"><label>Ticker</label><input id="nTicker" placeholder="Ej: AAPL"/></div>
+        <div class="field"><label>Descripción</label><input id="nDesc" placeholder="Ej: Apple Inc."/></div>
+        <div class="field"><label>Tipo</label><select id="nCat"><option>Renta Fija</option><option>Renta Variable</option></select></div>
+        <div class="field"><label>Monto ($)</label><input id="nAmt" type="number" placeholder="0"/></div>
+        <div class="field"><label>Yield dividendo (%)</label><input id="nYield" type="number" step="0.01" placeholder="0"/></div>
+        <div class="field"><label>Frecuencia</label><select id="nFreq">
+          <option>Trimestral</option><option>Semestral</option><option>Anual</option><option>Mensual</option><option>No paga</option>
+        </select></div>
+      </div>
+      <div class="btn-row"><button class="btn primary" onclick="addA()">Agregar activo</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+let port = [
+  {ticker:'SPY', desc:'ETF S&P 500',               cat:'Renta Fija',     amount:125000, yield:1.15, freq:'Trimestral'},
+  {ticker:'CVX', desc:'Chevron (Energía)',          cat:'Renta Fija',     amount:31250,  yield:3.64, freq:'Trimestral'},
+  {ticker:'JNJ', desc:'Johnson & Johnson',          cat:'Renta Fija',     amount:31250,  yield:2.14, freq:'Trimestral'},
+  {ticker:'KO',  desc:'Coca-Cola',                  cat:'Renta Fija',     amount:31250,  yield:2.76, freq:'Trimestral'},
+  {ticker:'JPM', desc:'JPMorgan Chase',             cat:'Renta Fija',     amount:31250,  yield:2.07, freq:'Trimestral'},
+  {ticker:'QQQ', desc:'Nasdaq 100 ETF',             cat:'Renta Variable', amount:75000,  yield:0.48, freq:'Trimestral'},
+  {ticker:'PBR', desc:'Petrobras (Brasil)',          cat:'Renta Variable', amount:62500,  yield:3.94, freq:'Trimestral'},
+  {ticker:'NVDA',desc:'NVIDIA (IA)',                cat:'Renta Variable', amount:50000,  yield:0.02, freq:'Trimestral'},
+  {ticker:'VIST',desc:'Vista Energy (Vaca Muerta)', cat:'Renta Variable', amount:37500,  yield:0,    freq:'No paga'},
+  {ticker:'MELI',desc:'MercadoLibre (LATAM)',       cat:'Renta Variable', amount:25000,  yield:0,    freq:'No paga'},
+];
+
+const COLORS = ['#378ADD','#1D9E75','#D4537E','#EF9F27','#D85A30','#534AB7','#639922','#BA7517','#888780','#185FA5'];
+let cA=null, cC=null, cY=null;
+
+const fmt = n => '$' + n.toLocaleString('es-AR',{maximumFractionDigits:0});
+const pct = (n,t) => (n/t*100).toFixed(1)+'%';
+const totalAmt = () => port.reduce((s,a)=>s+a.amount,0);
+const annualDiv = a => a.amount * a.yield / 100;
+const totalDiv = () => port.reduce((s,a)=>s+annualDiv(a),0);
+const paysDiv = a => a.yield > 0;
+const yieldClass = y => y >= 3 ? 'yield-hi' : y >= 1 ? 'yield-mid' : 'yield-lo';
+const isDark = () => window.matchMedia('(prefers-color-scheme: dark)').matches;
+
+function renderMetrics(){
+  const t=totalAmt(), td=totalDiv();
+  const wAvgYield = port.reduce((s,a)=>s+(a.yield*(a.amount/t)),0);
+  const payers = port.filter(paysDiv).length;
+  document.getElementById('mGrid').innerHTML=`
+    <div class="mc"><div class="mc-label">Capital total</div><div class="mc-value">${fmt(t)}</div></div>
+    <div class="mc"><div class="mc-label">Renta anual estimada</div><div class="mc-value yield-hi">${fmt(td)}</div><div class="mc-sub">dividendos</div></div>
+    <div class="mc"><div class="mc-label">Yield promedio pond.</div><div class="mc-value">${wAvgYield.toFixed(2)}%</div><div class="mc-sub">${payers}/${port.length} pagan dividendos</div></div>
+    <div class="mc"><div class="mc-label">Renta mensual est.</div><div class="mc-value">${fmt(td/12)}</div><div class="mc-sub">promedio</div></div>`;
+}
+
+function renderHoldings(){
+  const t=totalAmt();
+  const sorted=[...port].sort((a,b)=>b.amount-a.amount);
+  document.getElementById('holdBody').innerHTML=sorted.map(a=>{
+    const w=a.amount/t*100;
+    const color=a.cat==='Renta Fija'?'#378ADD':'#1D9E75';
+    const ad=annualDiv(a);
+    return`<tr>
+      <td><span class="badge b-tick">${a.ticker}</span></td>
+      <td class="hs"><span class="badge ${a.cat==='Renta Fija'?'b-fija':'b-var'}">${a.cat}</span></td>
+      <td class="hs" style="color:var(--text-secondary);font-size:12px;">${a.desc}</td>
+      <td class="r" style="font-weight:500;">${fmt(a.amount)}</td>
+      <td><div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:${w}%;background:${color};"></div></div><span class="bar-pct">${pct(a.amount,t)}</span></div></td>
+      <td class="r hs"><span class="${yieldClass(a.yield)}">${a.yield>0?a.yield.toFixed(2)+'%':'—'}</span></td>
+      <td class="r hs" style="font-size:12px;">${ad>0?fmt(ad)+' <span style="color:var(--text-secondary);font-size:11px;">/ año</span>':'<span style="color:var(--text-secondary);">—</span>'}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderDividends(){
+  const t=totalAmt(), td=totalDiv();
+  const sorted=[...port].sort((a,b)=>b.yield-a.yield);
+  document.getElementById('divBody').innerHTML=sorted.map(a=>{
+    const ad=annualDiv(a);
+    return`<tr>
+      <td><span class="badge b-tick">${a.ticker}</span></td>
+      <td><span class="badge ${paysDiv(a)?'b-yes':'b-no'}">${paysDiv(a)?'Sí paga':'No paga'}</span></td>
+      <td class="r"><span class="${yieldClass(a.yield)}">${a.yield>0?a.yield.toFixed(2)+'%':'0%'}</span></td>
+      <td class="r hs" style="font-size:12px;color:var(--text-secondary);">${a.freq}</td>
+      <td class="r">${fmt(a.amount)}</td>
+      <td class="r" style="font-weight:500;">${ad>0?fmt(ad):'<span style="color:var(--text-secondary);">—</span>'}</td>
+    </tr>`;
+  }).join('');
+  const payers=port.filter(paysDiv);
+  document.getElementById('divSummary').innerHTML=
+    `Renta total estimada: <strong>${fmt(td)} / año</strong> · <strong>${fmt(td/12)} / mes</strong> · <strong>${fmt(td/4)} / trimestre</strong>. 
+    ${payers.length} de ${port.length} activos pagan dividendos. VIST y MELI son de crecimiento puro (reinvierten ganancias, no distribuyen dividendos).<br>
+    <small style="opacity:0.75;">Yields actualizados abril 2026. Varían con el precio de mercado. No es asesoramiento financiero.</small>`;
+}
+
+function renderCharts(){
+  if(cA)cA.destroy(); if(cC)cC.destroy(); if(cY)cY.destroy();
+  const t=totalAmt();
+  const sorted=[...port].sort((a,b)=>b.amount-a.amount);
+  const dark=isDark();
+  const gridColor = dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)';
+  const labelColor = dark ? '#9a9a94' : '#6b6b67';
+
+  cA=new Chart(document.getElementById('cAssets'),{type:'doughnut',
+    data:{labels:sorted.map(a=>a.ticker),datasets:[{data:sorted.map(a=>a.amount),backgroundColor:COLORS.slice(0,sorted.length),borderWidth:0,hoverOffset:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+fmt(c.raw)+' ('+pct(c.raw,t)+')'}}},cutout:'65%'}});
+  document.getElementById('legAssets').innerHTML=sorted.map((a,i)=>`<span class="leg"><span class="leg-dot" style="background:${COLORS[i]||'#888'}"></span>${a.ticker} ${pct(a.amount,t)}</span>`).join('');
+
+  const f=port.filter(a=>a.cat==='Renta Fija').reduce((s,a)=>s+a.amount,0);
+  const v=port.filter(a=>a.cat==='Renta Variable').reduce((s,a)=>s+a.amount,0);
+  cC=new Chart(document.getElementById('cCat'),{type:'doughnut',
+    data:{labels:['Renta Fija','Renta Variable'],datasets:[{data:[f,v],backgroundColor:['#378ADD','#1D9E75'],borderWidth:0,hoverOffset:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+fmt(c.raw)+' ('+pct(c.raw,t)+')'}}},cutout:'65%'}});
+  document.getElementById('legCat').innerHTML=`
+    <span class="leg"><span class="leg-dot" style="background:#378ADD"></span>Fija ${pct(f,t)}</span>
+    <span class="leg"><span class="leg-dot" style="background:#1D9E75"></span>Variable ${pct(v,t)}</span>`;
+
+  const ys=[...port].sort((a,b)=>b.yield-a.yield);
+  const bColors=ys.map(a=>a.yield>=3?'#1D9E75':a.yield>=1?'#BA7517':'#888780');
+  cY=new Chart(document.getElementById('cYield'),{type:'bar',
+    data:{labels:ys.map(a=>a.ticker),datasets:[{data:ys.map(a=>+a.yield.toFixed(2)),backgroundColor:bColors,borderRadius:4,borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.raw+'% anual'}}},
+      scales:{y:{ticks:{callback:v=>v+'%',color:labelColor},grid:{color:gridColor}},x:{ticks:{color:labelColor},grid:{display:false}}}}});
+}
+
+function renderEdit(){
+  document.getElementById('editList').innerHTML=port.map((a,i)=>`
+    <div class="edit-box">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+        <span class="badge b-tick">${a.ticker}</span>
+        <span style="font-size:13px;color:var(--text-secondary);">${a.desc}</span>
+        <span class="badge ${a.cat==='Renta Fija'?'b-fija':'b-var'}" style="margin-left:auto;">${a.cat==='Renta Fija'?'Fija':'Variable'}</span>
+      </div>
+      <div class="edit-grid">
+        <div class="field"><label>Monto ($)</label><input type="number" value="${a.amount}" onchange="upd(${i},'amount',this.value)"/></div>
+        <div class="field"><label>Yield dividendo (%)</label><input type="number" step="0.01" value="${a.yield}" onchange="upd(${i},'yield',this.value)"/></div>
+        <div class="field"><label>Descripción</label><input value="${a.desc}" onchange="upd(${i},'desc',this.value)"/></div>
+        <div class="field"><label>Frecuencia</label><select onchange="upd(${i},'freq',this.value)">
+          ${['Trimestral','Semestral','Anual','Mensual','No paga'].map(f=>`<option${f===a.freq?' selected':''}>${f}</option>`).join('')}
+        </select></div>
+      </div>
+      <div class="btn-row"><button class="btn danger" onclick="rmv(${i})">Eliminar</button></div>
+    </div>`).join('');
+}
+
+function upd(i,key,val){port[i][key]=key==='amount'||key==='yield'?parseFloat(val)||0:val;refresh();}
+function rmv(i){port.splice(i,1);refresh();}
+function addA(){
+  const t=document.getElementById('nTicker').value.trim().toUpperCase();
+  if(!t)return;
+  port.push({
+    ticker:t,
+    desc:document.getElementById('nDesc').value||t,
+    cat:document.getElementById('nCat').value,
+    amount:parseFloat(document.getElementById('nAmt').value)||0,
+    yield:parseFloat(document.getElementById('nYield').value)||0,
+    freq:document.getElementById('nFreq').value
+  });
+  document.getElementById('nTicker').value='';
+  document.getElementById('nDesc').value='';
+  document.getElementById('nAmt').value='';
+  document.getElementById('nYield').value='';
+  refresh();
+}
+
+function refresh(){
+  renderMetrics();
+  renderHoldings();
+  renderDividends();
+  const activePanel=document.querySelector('.panel.active');
+  if(activePanel&&activePanel.id==='panel-alloc')renderCharts();
+  renderEdit();
+}
+
+function sw(id){
+  const ids=['holdings','dividends','alloc','edit'];
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',ids[i]===id));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id==='panel-'+id));
+  if(id==='alloc')setTimeout(renderCharts,50);
+  if(id==='edit')renderEdit();
+}
+
+refresh();
+</script>
+</body>
+</html>
